@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { DailyPriceChart } from "./daily-price-chart";
 import {
   findInstrument, importDailyPrices, listInstruments, PriceApiError, readDailyPrices,
   type DateRange, type Instrument, type InstrumentPage, type PriceHistory,
@@ -9,6 +10,14 @@ import {
 
 type Selection = DateRange & { id: string };
 type Snapshot = { key: string; instrument: Instrument; history: PriceHistory };
+function locationSelection(initial: Selection): Selection {
+  const params = new URLSearchParams(window.location.search);
+  const one = (name: string, fallback: string) => {
+    const values = params.getAll(name);
+    return values.length === 1 ? values[0] : fallback;
+  };
+  return { id: one("instrument", initial.id), from: one("from", initial.from), to: one("to", initial.to) };
+}
 const label = (stock: Instrument) => `${stock.symbol} · ${stock.exchangeMic} · ${stock.currency}${stock.isSample ? " · Sample" : ""}`;
 const message = (error: unknown) => error instanceof PriceApiError
   ? `${error.message}${error.retryAfter ? ` Retry after ${error.retryAfter} seconds.` : ""}`
@@ -16,7 +25,8 @@ const message = (error: unknown) => error instanceof PriceApiError
     : "The local API could not complete this request. Check the connection and retry.";
 
 export function PriceHistoryView({ initial }: { initial: Selection }) {
-  const [selection, setSelection] = useState(initial);
+  // A client-side return can reuse page props from before the URL filters changed.
+  const [selection, setSelection] = useState(() => typeof window === "undefined" ? initial : locationSelection(initial));
   const [offset, setOffset] = useState(0);
   const [catalogue, setCatalogue] = useState<InstrumentPage>();
   const [catalogueError, setCatalogueError] = useState("");
@@ -53,17 +63,19 @@ export function PriceHistoryView({ initial }: { initial: Selection }) {
       if (value) url.searchParams.set(name, value);
       else url.searchParams.delete(name);
     }
-    window.history.replaceState(null, "", url);
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
   }, [selection]);
 
   useEffect(() => {
     const onPop = () => {
+      readController.current?.abort();
       importController.current?.abort();
+      setSnapshot(undefined);
+      setReadError(undefined);
       setImporting(false);
       setImportError("");
       setImportStatus("");
-      const params = new URLSearchParams(window.location.search);
-      setSelection({ id: params.get("instrument") ?? initial.id, from: params.get("from") ?? initial.from, to: params.get("to") ?? initial.to });
+      setSelection(locationSelection(initial));
     };
     window.addEventListener("popstate", onPop);
     return () => { window.removeEventListener("popstate", onPop); importController.current?.abort(); };
@@ -85,7 +97,10 @@ export function PriceHistoryView({ initial }: { initial: Selection }) {
   }, [selection, key, readRetry]);
 
   function change(next: Selection) {
+    readController.current?.abort();
     importController.current?.abort();
+    setSnapshot(undefined);
+    setReadError(undefined);
     setImporting(false);
     setImportStatus("");
     setImportError("");
@@ -170,14 +185,15 @@ export function PriceHistoryView({ initial }: { initial: Selection }) {
         {!history.items.length ? <p className="mt-4">{history.lastRefreshedAtUtc
           ? "No saved rows in this range. A previous refresh may cover a different range."
           : "No imports yet. Select a completed range and import daily prices."}</p>
-          : <div className="mt-4 max-w-full overflow-x-auto" role="region" aria-label="Scrollable daily prices" tabIndex={0}>
+          : <><DailyPriceChart rows={history.items} />
+          <div className="mt-4 max-w-full overflow-x-auto" role="region" aria-label="Scrollable daily prices" tabIndex={0}>
             <table className="w-full border-collapse text-left text-sm">
               <caption className="mb-2 text-left">Saved daily OHLCV, newest first. Provider daily aggregates, not official closing auction prices.</caption>
               <thead><tr>{["Trading date", "Open", "High", "Low", "Close", "Volume"].map((name) => <th scope="col" className="border-b p-2" key={name}>{name}</th>)}</tr></thead>
               <tbody>{history.items.map((bar) => <tr key={bar.tradingDate}>{[bar.tradingDate, bar.open, bar.high, bar.low, bar.close, bar.volume].map((value, index) =>
                 index === 0 ? <th scope="row" className="whitespace-nowrap border-b p-2" key={index}>{value}</th> : <td className="whitespace-nowrap border-b p-2" key={index}>{value}</td>)}</tr>)}</tbody>
             </table>
-          </div>}
+          </div></>}
       </section>}
     </>
   );

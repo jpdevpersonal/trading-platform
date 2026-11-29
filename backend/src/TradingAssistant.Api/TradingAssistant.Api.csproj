@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>1c404264-d8ec-42ac-901b-28cb9f917ca3</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../TradingAssistant.Application/TradingAssistant.Application.csproj" />
     <ProjectReference Include="../TradingAssistant.Infrastructure/TradingAssistant.Infrastructure.csproj" />
