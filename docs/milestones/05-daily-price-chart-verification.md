@@ -2,6 +2,51 @@
 
 **29 November 2026: 15 Pass locally, 1 Pending (hosted verification and owner review).** The chart reads saved PostgreSQL history. No live market-data or broker integration was used. M05 is not yet closed.
 
+## Independent verification of the committed revision (29 November 2026)
+
+Tested `795e653c3520386a733e406ac09fd45b63592c5a` on `milestone-5-daily-price-chart`.
+The worktree and index were clean before testing. Fetched `origin/main`, local `main` and the M04
+merge were all `aa26897b42afc3db081a1c83ea33e09045a18209`; `git merge-base --is-ancestor origin/main HEAD`
+exited 0. Reviewed all 17 changed files, including the owner's API launch profile and user-secrets
+identifier (not a credential). No endpoint, provider implementation or migration changed.
+Sections 1–5 below preserve the earlier implementation run; the following is independent evidence.
+
+| Commands rerun (root unless noted) | Result |
+| --- | --- |
+| `dotnet restore --locked-mode`; `dotnet tool restore`; `dotnet build --no-restore`; `dotnet format --verify-no-changes --no-restore` | Exit 0 each; SDK 10.0.404, EF 10.0.15; 0 build warnings/errors. |
+| `dotnet ef migrations has-pending-model-changes --project backend/src/TradingAssistant.Infrastructure --startup-project backend/src/TradingAssistant.Api --no-build`; `dotnet test --no-build` | Exit 0 each; no model drift; 91 unit + 84 integration passed, 0 skipped. Confirmed drift with `ConnectionStrings__TradingAssistant` explicitly targeting the disposable database. |
+| `bash -n scripts/dev.sh`; `node --test scripts/dev.test.mjs` | Exit 0 each; 6 launcher tests passed. |
+| Frontend: `npm view lightweight-charts@5.3.0 version dependencies --json`; `npm ci --no-audit --no-fund`; `npm ls lightweight-charts fancy-canvas`; `npm run lint`; `npm run typecheck`; `npm run test`; `NEXT_PUBLIC_API_BASE_URL=http://localhost:5080 npm run build` | Exit 0 each with Node 24.22.3/npm 11.19.1. Clean lockfile install, chart 5.3.0 and fancy-canvas 2.1.0; 22 tests in 4 files; production build included `/price-history`. Existing ESLint deprecation warning only. |
+| Frontend: `npx playwright install chromium`; `env -u TRADING_TEST_CONNECTION npm run test:e2e`; `npm run test:e2e:prices` with disposable `TRADING_TEST_CONNECTION` | Exit 0 each; 8 smoke + all 4 integrated price tests passed. Desktop and 360px, both timezones, empty/single/gapped ranges, listing changes, reload, keyboard focus/scroll, provenance, read retry, chart failure and explicit import/repeat/failure/recovery exercised. |
+| Frontend: `npm run test:e2e:prices -- independent-readback.spec.ts` (temporary verification probe in the price test directory) | Exit 0; 1 additional Chromium test. A non-pausing DevTools logpoint read `price.data()`, `volume.data()` and the DOM rows **after** real library setup. It supplied no API responses or series data. Exact comparisons for the wide range, narrowed date and different listing passed; all browser requests were localhost GETs. Probe removed from the worktree. |
+| `git diff --check main`; `git -c core.whitespace=cr-at-eol diff --check main`; `git diff --check main -- frontend backend/tests README.md docs .github`; `git diff --check`; `git diff --cached --check` | Default full diff exited 2 on CRLF in the owner launch profile and API project. All other whitespace checks exited 0. Not a chart code change or a failed build/test. |
+
+**Observed field parity (synthetic values only).** Each line below was read from the installed
+chart's two series and compared to the same date's table cells, with numeric conversion only for
+the plot. The three-session table was in reverse order. No extra point appeared across the DST
+weekend or missing weekdays.
+
+| Listing / trading date | Open | High | Low | Close | Volume |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S-00 / 2026-10-30 | 21.1234567891 | 24.7 | 20.1 | 23.8 | 143.0000000001 |
+| S-00 / 2026-11-02 | 34.6 | 35.4 | 31.2 | 32.3 | 0 |
+| S-00 / 2026-11-06 | 44.5 | 46.7 | 42.8 | 44.5 | 211.25 |
+| MSFT / 2026-10-30 | 120 | 128 | 119 | 125 | 587.5 |
+
+Narrowing to Oct 30 retained only the first S-00 row in all three outputs. Switching to MSFT on
+the same date replaced it with the last row, not just another one-bar plot. The two-timezone
+journeys independently compared table strings to actual HTTP data and checked painted geometry;
+the controlled timing tests completed newer reads before older ones.
+
+**Outcome:** Independently confirmed all 15 Pass entries in the per-ID table below.
+215 repository tests passed, zero failed/skipped; the one-off readback passed separately.
+PostgreSQL 17.12 ran in disposable `m05-9c0ec520-verify` on `127.0.0.1:55439` with dummy
+credentials and `_test` database. `pg_isready` succeeded; zero `m03_` schemas remained after
+the suites. Stopped the owned `--rm` container and confirmed ports 3000/5080/55439 released.
+M05-OPS-001 remains **Pending**: GitHub returned no PR for this head branch (all states) and
+zero Foundation PR workflow runs for it. No hosted result or recorded owner review for this
+revision was established. No implementation fix, push or merge.
+
 ## 1. Baseline evidence and prerequisites
 
 - [PR #4](https://github.com/jpdevpersonal/trading-platform/pull/4) merged on 28 November 2026 at 16:11 UTC. Planning baseline is `main` at `aa26897b42afc3db081a1c83ea33e09045a18209`.
