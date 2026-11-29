@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAlignedBars } from "./assert-chart";
 
 test("real HTTP and PostgreSQL import, repeat, reload, upstream failure and recovery", async ({ page }) => {
   const imports: string[] = [];
@@ -33,6 +34,9 @@ test("real HTTP and PostgreSQL import, repeat, reload, upstream failure and reco
   await expect(page.getByText("Latest trading date in this view: 2026-11-24")).toBeVisible();
   await expect(page.getByText(/Last successful refresh for this stock:.*Z \(UTC\), range 2026-11-23 to 2026-11-24/)).toBeVisible();
   const rows = await table.innerText();
+  const chart = page.getByRole("figure", { name: "Daily price and volume" });
+  await expectAlignedBars(chart, 2, [0, 1]);
+  expect((await chart.boundingBox())!.y).toBeLessThan((await table.boundingBox())!.y);
   await button.click();
   await expect(page.getByRole("status")).toHaveText("Import complete: 0 inserted, 0 updated, 2 unchanged.");
   await expect(button).toBeEnabled();
@@ -46,9 +50,11 @@ test("real HTTP and PostgreSQL import, repeat, reload, upstream failure and reco
   await button.click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Massive returned an invalid or incomplete");
   expect(await table.innerText()).toBe(rows);
+  await expectAlignedBars(chart, 2, [0, 1]);
   await button.click();
   await expect(page.getByRole("status")).toHaveText("Import complete: 0 inserted, 0 updated, 2 unchanged.");
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(table).toBeVisible();
+  await expectAlignedBars(chart, 2, [0, 1]);
 });

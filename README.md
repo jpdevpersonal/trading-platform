@@ -136,13 +136,13 @@ npm run test:e2e
 
 On a fresh Linux machine use `npx playwright install --with-deps chromium` if system libraries are missing. Playwright starts, polls and stops its own Next.js and ASP.NET Core processes on ports 3000 and 5080; the happy path calls the real health route. No PostgreSQL is needed for this **liveness** test or the frontend build. The [PR workflow](.github/workflows/foundation.yml) also provisions PostgreSQL for xUnit.
 
-The additional M04 browser journey requires the same disposable `TRADING_TEST_CONNECTION` as xUnit. With ports 3000/5080 free, from `frontend/`:
+The daily-price browser suite requires the same disposable `TRADING_TEST_CONNECTION` as xUnit. With ports 3000/5080 free, from `frontend/`:
 
 ```bash
 npm run test:e2e:prices
 ```
 
-This starts real Next.js and ASP.NET Core/Kestrel with a uniquely named PostgreSQL schema. Only the upstream Massive HTTP handler is replaced in the **test assembly**; the production application has no simulated-provider switch. All prices are invented. The test imports, repeats, reloads, encounters an upstream error and retries, using real browser HTTP and database commits. Its host drops its schema on graceful shutdown. If a test host is forcibly killed, discard the owned disposable database after testing. The existing eight preview/liveness smoke tests remain independent of PostgreSQL. Both suites run in the PR workflow without live secrets.
+This starts real Next.js and ASP.NET Core/Kestrel with a uniquely named PostgreSQL schema. Only the upstream Massive HTTP handler is replaced in the **test assembly**; the production application has no simulated-provider switch. All prices are invented. Chromium checks saved candles and volume against the table, including single sessions, gaps, reload, keyboard access and a 360px viewport. A separate journey imports, repeats, reloads, encounters an upstream error and retries. The host drops its schema on graceful shutdown. If a test host is forcibly killed, discard the owned disposable database after testing. The existing eight preview/liveness smoke tests remain independent of PostgreSQL. Both suites run in the PR workflow without live secrets.
 
 ## Configuration and troubleshooting
 
@@ -265,7 +265,7 @@ The owner approved **US-listed stocks and Massive Stocks Basic** for personal lo
 4. Click **Import daily prices** explicitly. One request imports one stock/range. An unchanged repeat returns zero inserted/updated and counts unchanged rows. A correction updates only its stock/date; dates absent from the response are retained.
 5. Inspect the newest-first OHLCV table, USD, **Massive · Unadjusted daily prices**, latest session in this view, and **Last successful refresh for this stock** with UTC time/range. Stock and date choices are in the URL for reload. No key is needed to reopen saved results.
 
-No daily bars are manufactured for holidays or other empty intervals. A successful empty response advances the stock's last successful refresh but leaves saved bars intact. A refresh describes only the last checked request range, not freshness of every stored date. These are provider daily aggregates, not official closing auction prices. Raw/unadjusted prices can jump after splits; adjusted history and charts are out of scope.
+No daily bars are manufactured for holidays or other empty intervals. A successful empty response advances the stock's last successful refresh but leaves saved bars intact. A refresh describes only the last checked request range, not freshness of every stored date. These are provider daily aggregates, not official closing auction prices. Raw/unadjusted prices can jump after splits; adjusted history is out of scope.
 
 ### Contracts, limits and recovery
 
@@ -295,3 +295,9 @@ Use a recent completed range within the current entitlement window, rather than 
 | 500 | Check local PostgreSQL and explicitly applied migrations; errors intentionally omit SQL and credentials. |
 
 Keep live prices private under the account's market-data terms, including deletion requirements when entitlement ends. Do not commit live responses or prices as test fixtures. The [M04 checklist](docs/milestones/04-daily-price-history-verification.md) records synthetic verification separately from the still-required authorized live walkthrough and hosted/owner review.
+
+## View a saved daily chart (Milestone 5)
+
+Open **Dashboard → Price history** and choose a listing and inclusive dates containing saved bars. No provider key or import is needed. Candles show daily open, high, low and close; the lower pane shows volume for the same sessions. The axis skips dates without saved rows. Set both dates to the same saved session to inspect one day, or tab to the newest-first table for exact decimals. The URL keeps your filters on reload.
+
+Changing filters reads PostgreSQL; it does not fetch live prices. If nothing is shown, check the selected range against the stock's last checked range. Adding a listing alone does not populate prices. For a repeatable chart walkthrough without touching development data, run the disposable [price browser suite](#tests). See the [M05 verification report](docs/milestones/05-daily-price-chart-verification.md) for results.
