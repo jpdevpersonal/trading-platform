@@ -267,6 +267,8 @@ The owner approved **US-listed stocks and Massive Stocks Basic** for personal lo
 
 No daily bars are manufactured for holidays or other empty intervals. A successful empty response advances the stock's last successful refresh but leaves saved bars intact. A refresh describes only the last checked request range, not freshness of every stored date. These are provider daily aggregates, not official closing auction prices. Raw/unadjusted prices can jump after splits; adjusted history is out of scope.
 
+Historical imports do not require the market to be open. Massive can label a successful response `DELAYED`; the importer accepts it like `OK` only after the same completeness and daily-bar validation. This does not enable live prices or imports of today's unfinished session.
+
 ### Contracts, limits and recovery
 
 Both routes use canonical nonempty hyphenated UUIDs. Imports require `application/json`:
@@ -294,7 +296,7 @@ Use a recent completed range within the current entitlement window, rather than 
 | 502 / 504 | Provider failure/incomplete response or timeout. Retry manually later. |
 | 500 | Check local PostgreSQL and explicitly applied migrations; errors intentionally omit SQL and credentials. |
 
-Keep live prices private under the account's market-data terms, including deletion requirements when entitlement ends. Do not commit live responses or prices as test fixtures. The [M04 checklist](docs/milestones/04-daily-price-history-verification.md) records synthetic verification separately from the still-required authorized live walkthrough and hosted/owner review.
+Keep live prices private under the account's market-data terms, including deletion requirements when entitlement ends. Do not commit live responses or prices as test fixtures. The [M04 checklist](docs/milestones/04-daily-price-history-verification.md) records synthetic and live verification separately, along with outstanding handoff and hosted/owner review checks.
 
 ## View a saved daily chart (Milestone 5)
 

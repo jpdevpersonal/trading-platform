@@ -29,13 +29,16 @@ public class DailyPriceApiTests
         return (await response.Content.ReadFromJsonAsync<PriceImport>())!;
     }
 
-    [Fact]
-    public async Task ImportRepeatCorrectionEmptyAndSecondStockPreserveExactHistoryAcrossKeylessRestart()
+    [Theory]
+    [InlineData("OK")]
+    [InlineData("DELAYED")]
+    public async Task ImportRepeatCorrectionEmptyAndSecondStockPreserveExactHistoryAcrossKeylessRestart(string status)
     {
         await using var database = await PostgresDatabase.CreateAsync();
         await database.MigrateAsync();
         await SeedAsync(database);
         using var handler = new PriceHandler();
+        handler.Payload = handler.Payload.Replace("\"OK\"", $"\"{status}\"", StringComparison.Ordinal);
         var clock = new PriceClock();
         using (var api = new TestApi(database.ConnectionString, configure: services => handler.Configure(services, clock)))
         using (var client = api.CreateClient())
