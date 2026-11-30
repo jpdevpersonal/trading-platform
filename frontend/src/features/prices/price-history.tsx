@@ -59,6 +59,7 @@ export function PriceHistoryView({ initial }: { initial: Selection }) {
 
   useEffect(() => {
     const url = new URL(window.location.href);
+    if (url.pathname !== "/price-history") return;
     for (const [name, value] of Object.entries({ instrument: selection.id, from: selection.from, to: selection.to })) {
       if (value) url.searchParams.set(name, value);
       else url.searchParams.delete(name);
@@ -70,6 +71,7 @@ export function PriceHistoryView({ initial }: { initial: Selection }) {
     const onPop = () => {
       readController.current?.abort();
       importController.current?.abort();
+      if (window.location.pathname !== "/price-history") return;
       setSnapshot(undefined);
       setReadError(undefined);
       setImporting(false);

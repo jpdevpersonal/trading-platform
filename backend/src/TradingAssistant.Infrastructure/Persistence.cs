@@ -19,6 +19,7 @@ public static class Persistence
             options.UseNpgsql(connectionString, postgres => postgres.CommandTimeout(5)));
         services.AddScoped<IInstrumentReader, InstrumentReader>();
         services.AddScoped<IDailyPriceStore, DailyPriceStore>();
+        services.AddScoped<IWatchlistStore, WatchlistStore>();
         return services.AddScoped<IDatabaseReadiness, DatabaseReadiness>();
     }
 }

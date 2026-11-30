@@ -6,8 +6,6 @@ const copper = { name: "Copper Vale", symbol: "S-CV", sector: "Industrials" } sa
 
 export const sampleUniverse: readonly Instrument[] = [alder, bracken, copper];
 
-export const sampleWatchlist = { name: "Example watchlist: Companies to explore", members: sampleUniverse };
-
 export const samplePositions: readonly { instrument: Instrument; quantity: number }[] = [
   { instrument: alder, quantity: 12 },
   { instrument: bracken, quantity: 8 },

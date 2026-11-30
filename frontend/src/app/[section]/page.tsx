@@ -1,24 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PortfolioPreview, ResearchPreview, ScreenerPreview, WatchlistsPreview } from "../../features/previews/section-previews";
+import { PortfolioPreview, ResearchPreview, ScreenerPreview } from "../../features/previews/section-previews";
 import { sections } from "../../lib/sections";
 
 const previews = {
   screener: ScreenerPreview,
-  watchlists: WatchlistsPreview,
   portfolio: PortfolioPreview,
   research: ResearchPreview,
 };
 
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return sections.map(({ slug }) => ({ section: slug }));
+  return sections.filter(({ slug }) => slug !== "watchlists").map(({ slug }) => ({ section: slug }));
 }
 
 export default async function Section({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
   const entry = sections.find(({ slug }) => slug === section);
-  if (!entry) notFound();
+  if (!entry || entry.slug === "watchlists") notFound();
   const Preview = previews[entry.slug];
   return (
     <>

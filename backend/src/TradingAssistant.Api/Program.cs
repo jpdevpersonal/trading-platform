@@ -14,11 +14,14 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy.WithOrigins(origins).WithMethods("GET").WithHeaders("Accept"));
     options.AddPolicy("DailyPrices", policy => policy.WithOrigins(origins).WithMethods("GET", "POST")
         .WithHeaders("Accept", "Content-Type").WithExposedHeaders("Retry-After"));
+    options.AddPolicy("Watchlist", policy => policy.WithOrigins(origins).WithMethods("PUT", "DELETE")
+        .WithHeaders("Accept"));
 });
 builder.Services.AddSingleton(new BrowserOrigins(origins));
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddScoped<InstrumentCatalogue>();
+builder.Services.AddScoped<Watchlist>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MassiveRequestBudget>();
 builder.Services.AddScoped<DailyPrices>();
@@ -57,6 +60,7 @@ if (app.Environment.IsDevelopment())
 
 var api = app.MapGroup("/api/v1");
 api.MapInstruments();
+api.MapWatchlist();
 api.MapDailyPrices();
 api.MapGet("/health", () => new StatusResponse("healthy"));
 api.MapGet("/ready", async (IDatabaseReadiness database, CancellationToken token) =>

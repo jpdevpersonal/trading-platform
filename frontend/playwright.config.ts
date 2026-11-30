@@ -10,7 +10,11 @@ export default defineConfig({
     {
       command: "dotnet run --project ../backend/src/TradingAssistant.Api --no-launch-profile",
       url: `${api}/api/v1/health`,
-      env: { ASPNETCORE_ENVIRONMENT: "Development", ASPNETCORE_URLS: api, FrontendOrigin: web },
+      env: {
+        ASPNETCORE_ENVIRONMENT: "Development", ASPNETCORE_URLS: api, FrontendOrigin: web,
+        ConnectionStrings__TradingAssistant: "Host=127.0.0.1;Port=1;Database=offline_test;Username=test;Pooling=false",
+        Massive__ApiKey: "",
+      },
       timeout: 120_000,
     },
     {

@@ -8,6 +8,7 @@ public sealed class TradingContext(DbContextOptions<TradingContext> options) : D
     public DbSet<Instrument> Instruments => Set<Instrument>();
     public DbSet<DailyPriceRow> DailyPrices => Set<DailyPriceRow>();
     public DbSet<DailyPriceRefresh> DailyPriceRefreshes => Set<DailyPriceRefresh>();
+    public DbSet<WatchlistMember> WatchlistMembers => Set<WatchlistMember>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,5 +38,10 @@ public sealed class TradingContext(DbContextOptions<TradingContext> options) : D
         refresh.HasOne<Instrument>().WithMany().HasForeignKey(value => value.InstrumentId).OnDelete(DeleteBehavior.Restrict);
         refresh.Property(value => value.Source).HasMaxLength(32).IsRequired();
         refresh.Property(value => value.PriceBasis).HasMaxLength(16).IsRequired();
+
+        var member = modelBuilder.Entity<WatchlistMember>();
+        member.HasKey(value => value.InstrumentId);
+        member.Property(value => value.InstrumentId).ValueGeneratedNever();
+        member.HasOne<Instrument>().WithMany().HasForeignKey(value => value.InstrumentId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -1,6 +1,6 @@
 # AI Trading Assistant
 
-A local workspace for human-led stock research. It includes a browser dashboard, four read-only sample previews, a PostgreSQL-backed instrument catalogue and manual daily price history for US-listed Apple and Microsoft through Massive Stocks Basic. It never connects to brokers or submits orders.
+A local workspace for human-led stock research. It includes a browser dashboard, three read-only sample previews, a PostgreSQL-backed instrument catalogue and watchlist, and manual daily price history for US-listed Apple and Microsoft through Massive Stocks Basic. It never connects to brokers or submits orders.
 
 ## First run
 
@@ -70,14 +70,14 @@ npm run dev
 
 Open **http://localhost:3000** (or **http://127.0.0.1:3000**). The frontend binds explicitly to IPv4 loopback (`127.0.0.1`) so its listener does not depend on whether the operating system resolves `localhost` to IPv4 or IPv6. Both local frontend origins are explicitly allowed, including development hot reload.
 
-Dashboard (`/`) links to four previews. **Sample data** means the instruments, quantities and notes are fictional, not market or account data. The previews are read-only and available without the API.
+Dashboard (`/`) links to three previews and the persistent **Watchlists** page. **Sample data** means the preview instruments, quantities and notes are fictional, not market or account data. The three previews are read-only and available without the API. Watchlists reads the local database; each sample catalogue listing is labelled individually.
 
 Dashboard also links to **Price history** (`/price-history`), a separate real-listing workflow. See [Daily price history](#daily-price-history-milestone-4) for explicit setup. Visiting or reloading this page never imports data.
 
-| Route | Preview |
+| Route | Workspace |
 | --- | --- |
 | `/screener` | Three sample instruments grouped by sector |
-| `/watchlists` | One example list built from the same three instruments |
+| `/watchlists` | One persistent local watchlist with paged catalogue selection and saved Price history links |
 | `/portfolio` | Three fictional positions with illustrative quantities |
 | `/research` | Two research notes linked to fictional instruments |
 
@@ -89,6 +89,8 @@ Use the desktop navigation rail or the wrapped navigation above the content on n
 | `GET http://localhost:5080/api/v1/ready` | A bounded SQL round trip, not a schema check: `200 {"status":"ready"}` or `503 {"status":"unavailable"}` |
 | `GET http://localhost:5080/api/v1/instruments` | Migrated catalogue, ordered and paginated; defaults to offset 0, limit 50 |
 | `GET http://localhost:5080/api/v1/instruments/{id}` | One instrument by nonempty hyphenated UUID, or `404` |
+| `GET http://localhost:5080/api/v1/watchlist` | All watched catalogue listings, ordered by MIC then symbol; fresh database returns `{"items":[]}` |
+| `PUT / DELETE http://localhost:5080/api/v1/watchlist/items/{id}` | Bodyless, idempotent membership changes for a known listing; empty `204` on success |
 | `GET http://localhost:5080/api/v1/instruments/{id}/daily-prices?from=YYYY-MM-DD&to=YYYY-MM-DD` | Saved history and stock-level refresh metadata; no provider calls |
 | `POST http://localhost:5080/api/v1/instruments/{id}/daily-prices/import` | Explicit synchronous import with JSON `from` and `to` |
 | `GET http://localhost:5080/openapi/v1.json` | API document, Development only |
@@ -142,7 +144,7 @@ The daily-price browser suite requires the same disposable `TRADING_TEST_CONNECT
 npm run test:e2e:prices
 ```
 
-This starts real Next.js and ASP.NET Core/Kestrel with a uniquely named PostgreSQL schema. Only the upstream Massive HTTP handler is replaced in the **test assembly**; the production application has no simulated-provider switch. All prices are invented. Chromium checks saved candles and volume against the table, including single sessions, gaps, reload, keyboard access and a 360px viewport. A separate journey imports, repeats, reloads, encounters an upstream error and retries. The host drops its schema on graceful shutdown. If a test host is forcibly killed, discard the owned disposable database after testing. The existing eight preview/liveness smoke tests remain independent of PostgreSQL. Both suites run in the PR workflow without live secrets.
+This starts real Next.js and ASP.NET Core/Kestrel with a uniquely named PostgreSQL schema. Only the upstream Massive HTTP handler is replaced in the **test assembly**; the production application has no simulated-provider switch. All prices are invented. Chromium checks saved candles and volume against the table, including single sessions, gaps, reload, keyboard access and a 360px viewport. A separate journey imports, repeats, reloads, encounters an upstream error and retries. Watchlist journeys add two listings (including page two), reload, open saved/empty histories, return, remove and verify persistence in a fresh browser context, at desktop and 360px. They never import prices. The host drops its schema on graceful shutdown. If a test host is forcibly killed, discard the owned disposable database after testing. The eight shell/liveness smoke tests remain independent of PostgreSQL and check Watchlists' safe unavailable state against an explicitly offline database. Both suites run in the PR workflow without live secrets.
 
 ## Configuration and troubleshooting
 
@@ -177,6 +179,8 @@ rm "$migration_review_file"
 ```
 
 Migration `20261126204038_InitialInstruments` creates an **empty** `Instruments` table. Running `database update` again is a no-op. PostgreSQL enforces all six non-null columns, a UUID primary key, maximum lengths (symbol 32, MIC 4, name 200, currency 3), required boolean provenance and unique `(ExchangeMic, Symbol)`. Domain creation additionally rejects an empty UUID, invalid ASCII character patterns, wrong code lengths and blank names; it trims display names. Registry validation and symbol history are deferred. Direct SQL writers must respect these domain rules.
+
+The latest migration, `20261130172500_PersistentWatchlist`, adds only `WatchlistMembers`: one non-generated `InstrumentId uuid` primary key with a restrictive foreign key to `Instruments`. It starts empty and does not copy catalogue metadata or change existing instruments, saved bars or refreshes. Review the incremental SQL with `dotnet ef migrations script 20261128153241_DailyPrices 20261130172500_PersistentWatchlist --project "$infra" --startup-project "$api"` before the explicit update above. Repeat the update to confirm no pending migrations.
 
 ### Optional fictional demo import
 
@@ -236,7 +240,7 @@ See the [architecture](docs/architecture.md), [engineering standards](docs/engin
 
 ### Explicit schema and real-listing setup
 
-Migration `20261128153241_DailyPrices` adds `DailyPrices` and `DailyPriceRefreshes`; it does not alter or seed the catalogue. Follow [Apply the schema explicitly](#apply-the-schema-explicitly) to review SQL, identify the intended local database, apply both migrations, then run the update again to confirm no pending changes. Neither startup nor the launcher migrates or imports.
+Migration `20261128153241_DailyPrices` adds `DailyPrices` and `DailyPriceRefreshes`; it does not alter or seed the catalogue. Follow [Apply the schema explicitly](#apply-the-schema-explicitly) to review SQL, identify the intended local database, apply the migrations through the latest watchlist migration, then run the update again to confirm no pending changes. Neither startup nor the launcher migrates or imports.
 
 After migrating, positively identify the intended Compose database and opt in to [real listings](infrastructure/seed/real-instruments.sql):
 
@@ -303,3 +307,15 @@ Keep live prices private under the account's market-data terms, including deleti
 Open **Dashboard → Price history** and choose a listing and inclusive dates containing saved bars. No provider key or import is needed. Candles show daily open, high, low and close; the lower pane shows volume for the same sessions. The axis skips dates without saved rows. Set both dates to the same saved session to inspect one day, or tab to the newest-first table for exact decimals. The URL keeps your filters on reload.
 
 Changing filters reads PostgreSQL; it does not fetch live prices. If nothing is shown, check the selected range against the stock's last checked range. Adding a listing alone does not populate prices. For a repeatable chart walkthrough without touching development data, run the disposable [price browser suite](#tests). See the [M05 verification report](docs/milestones/05-daily-price-chart-verification.md) for results.
+
+## Persistent watchlist (Milestone 6)
+
+1. Explicitly apply the latest migration, then start the usual local services and open **Dashboard -> Watchlists** (or `/watchlists`).
+2. Choose a **Catalogue listing** and select **Add**. Name, symbol, MIC, currency and sample status distinguish listings. **Next listings** and **Previous listings** browse 50 per page; a page past the end always permits returning. If the catalogue is empty, opt in to the [fictional sample setup](#optional-fictional-demo-import) or [real listings](#explicit-schema-and-real-listing-setup), then reload it.
+3. Reload the page or restart the API: the one implicit watchlist belongs to the local PostgreSQL database, not browser storage. All catalogue listings are eligible, including samples and stocks without bars.
+4. Use a member's **Open ... price history** link. Its UUID selects the exact listing, including one outside the first catalogue page. Dates default to the last 30 completed New York dates. Choose a range containing saved bars to see the chart/table; an empty history is valid. Open, reload and Back never import prices.
+5. **Remove** deletes only membership. The catalogue listing, saved prices, refresh metadata and other members remain intact. Re-adding is safe.
+
+Successful adds/removals return empty `204`, including repeats already in the requested state. Unknown catalogue UUIDs return `404` for either mutation; malformed/zero UUIDs return `400`. Supplied foreign browser origins return `403`; configured loopback origins and originless local clients are supported. Watchlist CORS is route-scoped and does not broaden the existing default or price-import policy. GET returns all members with the six catalogue identity fields and `Cache-Control: no-store`. Database failures return safe `500` problems, not an empty success.
+
+The page checks membership with GET after every write. A rejected write offers an explicit retry. A missing/ambiguous write response triggers a membership read before reporting an outcome. If a confirmed write's refresh fails, the page marks current membership unconfirmed and disables further changes until **Reload watchlist** succeeds. Previously confirmed member links remain usable even if the catalogue or a refresh fails. No provider key, automatic import, named lists or accounts are involved. See the [M06 verification report](docs/milestones/06-persistent-watchlist-verification.md).

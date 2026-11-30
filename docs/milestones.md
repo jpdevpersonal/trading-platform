@@ -7,6 +7,7 @@
 | M03 | [Backend API and database](milestones/03-backend-api-and-database.md) | [Verified locally](milestones/03-backend-api-and-database-verification.md); hosted PR checks and owner review pending |
 | M04 | [Daily price history](milestones/04-daily-price-history.md) | [Locally verified](milestones/04-daily-price-history-verification.md); `DELAYED` response fix and live AAPL import/repeat verified 30 November; fix hosted verification and owner review pending |
 | M05 | [Saved daily price chart](milestones/05-daily-price-chart.md) | [15 criteria passed locally](milestones/05-daily-price-chart-verification.md); hosted verification and owner review pending |
+| M06 | [Persistent watchlist](milestones/06-persistent-watchlist.md) | [Independent verification: 14 Pass, 1 Fail, 1 Blocked](milestones/06-persistent-watchlist-verification.md); post-write empty-state fix required, hosted verification and owner review outstanding |
 
 Use the [milestone template](milestones/_template.md) to define the next milestone. Assign stable acceptance IDs and record verification in the completion report. Subsequent feature scope is agreed milestone by milestone.
 
