@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { sampleNotes, samplePositions, sampleUniverse, sampleWatchlist } from "./fixtures";
+import { sampleNotes, samplePositions, sampleUniverse } from "./fixtures";
 
 function PreviewTable({ title, headings, children }: { title: string; headings: string[]; children: ReactNode }) {
   return (
@@ -20,17 +20,6 @@ export function ScreenerPreview() {
         <tr key={symbol}><td>{name}</td><td>{symbol}</td><td>{sector}</td></tr>
       ))}
     </PreviewTable>
-  );
-}
-
-export function WatchlistsPreview() {
-  return (
-    <>
-      <h2 className="text-xl font-semibold">{sampleWatchlist.name}</h2>
-      <ul className="mt-3 list-disc space-y-2 pl-5">
-        {sampleWatchlist.members.map(({ name, symbol }) => <li key={symbol}>{name} ({symbol})</li>)}
-      </ul>
-    </>
   );
 }
 

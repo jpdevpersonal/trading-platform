@@ -1,3 +1,6 @@
+import { apiRequest } from "./api";
+export { ApiError as PriceApiError } from "./api";
+
 export type Instrument = { id: string; symbol: string; exchangeMic: string; name: string; currency: string; isSample: boolean };
 export type InstrumentPage = { items: Instrument[]; offset: number; limit: number };
 export type DateRange = { from: string; to: string };
@@ -12,19 +15,15 @@ export type PriceImport = {
   inserted: number; updated: number; unchanged: number; lastRefreshedAtUtc: string;
 };
 
-export class PriceApiError extends Error {
-  constructor(message: string, public readonly status: number, public readonly retryAfter: string | null) { super(message); }
-}
-
 const object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const text = (value: unknown): value is string => typeof value === "string";
 const nullableText = (value: unknown): value is string | null => value === null || text(value);
 const count = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 const decimal = (value: unknown): value is string => text(value) && /^\d+(\.\d{1,10})?$/.test(value);
-const instrument = (value: unknown): value is Instrument => object(value)
+export const isInstrument = (value: unknown): value is Instrument => object(value)
   && ["id", "symbol", "exchangeMic", "name", "currency"].every((key) => text(value[key])) && typeof value.isSample === "boolean";
 const page = (value: unknown): value is InstrumentPage => object(value) && Array.isArray(value.items)
-  && value.items.every(instrument) && count(value.offset) && count(value.limit);
+  && value.items.every(isInstrument) && count(value.offset) && count(value.limit);
 const bar = (value: unknown): value is DailyBar => object(value) && text(value.tradingDate)
   && ["open", "high", "low", "close", "volume"].every((key) => decimal(value[key]));
 const history = (value: unknown): value is PriceHistory => object(value) && text(value.instrumentId)
@@ -35,21 +34,8 @@ const summary = (value: unknown): value is PriceImport => object(value)
   && ["inserted", "updated", "unchanged"].every((key) => count(value[key]));
 
 async function request<T>(path: string, valid: (value: unknown) => value is T, signal: AbortSignal, body?: DateRange): Promise<T> {
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (!base) throw new Error("Set NEXT_PUBLIC_API_BASE_URL before starting the web app.");
-  const response = await fetch(new URL(path, base), {
-    method: body ? "POST" : "GET",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(body ? 20_000 : 8_000)]),
-    headers: body ? { Accept: "application/json", "Content-Type": "application/json" } : { Accept: "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store", credentials: "omit",
-  });
+  const response = await apiRequest(path, signal, body ? "POST" : "GET", body);
   const value: unknown = await response.json();
-  if (!response.ok) {
-    const title = object(value) && text(value.title) ? value.title : `Request returned HTTP ${response.status}.`;
-    const detail = object(value) && text(value.detail) ? ` ${value.detail}` : "";
-    throw new PriceApiError(title + detail, response.status, response.headers.get("Retry-After"));
-  }
   if (!valid(value)) throw new Error("Unexpected daily price API response.");
   return value;
 }
@@ -57,7 +43,7 @@ async function request<T>(path: string, valid: (value: unknown) => value is T, s
 export const listInstruments = (offset: number, signal: AbortSignal) =>
   request(`/api/v1/instruments?offset=${offset}&limit=50`, page, signal);
 export const findInstrument = (id: string, signal: AbortSignal) =>
-  request(`/api/v1/instruments/${encodeURIComponent(id)}`, instrument, signal);
+  request(`/api/v1/instruments/${encodeURIComponent(id)}`, isInstrument, signal);
 export const readDailyPrices = (id: string, range: DateRange, signal: AbortSignal) =>
   request(`/api/v1/instruments/${encodeURIComponent(id)}/daily-prices?${new URLSearchParams({ from: range.from, to: range.to })}`, history, signal);
 export const importDailyPrices = (id: string, range: DateRange, signal: AbortSignal) =>

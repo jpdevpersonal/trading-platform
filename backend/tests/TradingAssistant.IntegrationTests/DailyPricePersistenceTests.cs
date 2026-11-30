@@ -34,7 +34,7 @@ public class DailyPricePersistenceTests
         await database.MigrateAsync();
         await database.MigrateAsync();
         await using var context = database.CreateContext();
-        Assert.Equal(2, (await context.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(3, (await context.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await context.Database.GetPendingMigrationsAsync());
         Assert.Empty(await context.DailyPrices.ToListAsync());
         Assert.Empty(await context.DailyPriceRefreshes.ToListAsync());

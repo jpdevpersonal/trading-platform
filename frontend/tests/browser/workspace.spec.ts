@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const destinations = [
   { path: "/", name: "Dashboard" },
   { path: "/screener", name: "Screener", purpose: "Explore how a stock universe is organized." },
-  { path: "/watchlists", name: "Watchlists", purpose: "See how instruments can be grouped into a watchlist." },
+  { path: "/watchlists", name: "Watchlists", purpose: "Keep catalogue listings in your local watchlist and open their saved price history." },
   { path: "/portfolio", name: "Portfolio", purpose: "Preview a list of positions and their quantities." },
   { path: "/research", name: "Research", purpose: "See how research notes can be linked to instruments." },
 ] as const;
@@ -92,7 +92,13 @@ for (const width of [360, 1280]) {
         expect(navBox.y).toBe(mainBox.y);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      if (path !== "/") {
+      if (path === "/watchlists") {
+        await expect(main.getByText("Sample data", { exact: true })).toHaveCount(0);
+        await expect(main.getByRole("heading", { name: "Your watchlist" })).toBeVisible();
+        await expect(main.getByRole("alert").filter({ hasText: "An unexpected error occurred." })).toHaveCount(2);
+        await expect(main.getByRole("button", { name: "Reload watchlist" })).toBeEnabled();
+        await expect(main.getByRole("link", { name: "Back to Dashboard" })).toBeVisible();
+      } else if (path !== "/") {
         await expect(main.getByText("Sample data", { exact: true })).toBeVisible();
         await expect(main.getByText("These examples are fictional", { exact: false })).toBeVisible();
         await expect(main.getByRole("button")).toHaveCount(0);
@@ -107,9 +113,9 @@ test("unknown workspace path returns 404", async ({ page }) => {
   await expect(page.getByText("This page could not be found.")).toBeVisible();
 });
 
-test("Dashboard previews lead to each destination and retain browser history", async ({ page }) => {
+test("Dashboard links lead to each destination and retain browser history", async ({ page }) => {
   await page.goto("/");
-  const previews = page.getByRole("main").getByRole("region", { name: "Workspace previews" });
+  const previews = page.getByRole("main").getByRole("region", { name: "Workspace" });
   for (const destination of destinations) {
     if (destination.path === "/") continue;
     await expect(previews.getByText(destination.purpose)).toBeVisible();
@@ -132,12 +138,6 @@ test("each preview renders the expected read-only sample content", async ({ page
   await expect(screener.getByRole("columnheader")).toHaveText(["Instrument", "Symbol", "Sector"]);
   await expect(screener.getByRole("cell")).toHaveText([
     "Alder Orbit", "S-AO", "Technology", "Bracken Grid", "S-BG", "Utilities", "Copper Vale", "S-CV", "Industrials",
-  ]);
-
-  await page.goto("/watchlists");
-  await expect(main.getByRole("heading", { name: "Example watchlist: Companies to explore" })).toBeVisible();
-  await expect(main.getByRole("listitem")).toHaveText([
-    "Alder Orbit (S-AO)", "Bracken Grid (S-BG)", "Copper Vale (S-CV)",
   ]);
 
   await page.goto("/portfolio");

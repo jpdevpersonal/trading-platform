@@ -133,6 +133,16 @@ namespace TradingAssistant.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TradingAssistant.Infrastructure.WatchlistMember", b =>
+                {
+                    b.Property<Guid>("InstrumentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("InstrumentId");
+
+                    b.ToTable("WatchlistMembers");
+                });
+
             modelBuilder.Entity("TradingAssistant.Infrastructure.DailyPriceRefresh", b =>
                 {
                     b.HasOne("TradingAssistant.Domain.Instrument", null)
@@ -143,6 +153,15 @@ namespace TradingAssistant.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("TradingAssistant.Infrastructure.DailyPriceRow", b =>
+                {
+                    b.HasOne("TradingAssistant.Domain.Instrument", null)
+                        .WithMany()
+                        .HasForeignKey("InstrumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TradingAssistant.Infrastructure.WatchlistMember", b =>
                 {
                     b.HasOne("TradingAssistant.Domain.Instrument", null)
                         .WithMany()

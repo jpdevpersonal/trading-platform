@@ -98,6 +98,19 @@ it("reads saved data with provenance and persists filters without importing", as
   expect(importDailyPrices).not.toHaveBeenCalled();
 });
 
+it("does not copy price filters or start another read when Back leaves for Watchlists", async () => {
+  render(<PriceHistoryView initial={initial} />);
+  await screen.findByRole("table");
+  const reads = vi.mocked(readDailyPrices).mock.calls.length;
+  await act(async () => {
+    window.history.replaceState(null, "", "/watchlists");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(window.location.pathname + window.location.search).toBe("/watchlists");
+  expect(readDailyPrices).toHaveBeenCalledTimes(reads);
+  expect(importDailyPrices).not.toHaveBeenCalled();
+});
+
 it.each([503, 429])("preserves saved rows on HTTP %s and offers manual retry", async (status) => {
   vi.mocked(importDailyPrices).mockRejectedValueOnce(new PriceApiError(status === 503 ? "Configure the backend key." : "Quota exhausted.", status, status === 429 ? "60" : null));
   render(<PriceHistoryView initial={initial} />);

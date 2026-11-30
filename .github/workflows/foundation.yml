@@ -57,7 +57,7 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run test:e2e
-      - name: Daily price workflow with real PostgreSQL and synthetic upstream
+      - name: Daily price and watchlist workflows with real PostgreSQL and synthetic upstream
         working-directory: frontend
         env:
           TRADING_TEST_CONNECTION: Host=127.0.0.1;Port=55432;Database=trading_assistant_test;Username=trading_test;Password=dummy_test_only
