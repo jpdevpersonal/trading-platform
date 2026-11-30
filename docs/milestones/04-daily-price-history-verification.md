@@ -1,5 +1,37 @@
 # Milestone 4 — Verification checklist and completion report
 
+## Import regression fix - 30 November 2026
+
+Started from clean `main` at `1190d28e10b987328a8c311484328ff2a60511bd`; changes are local on `fix/massive-daily-import`. No frontend, schema, dependency or date-eligibility changes.
+
+**Cause:** one live AAPL request for 2026-10-31 through 2026-11-29 returned HTTP 200, status `DELAYED`, matching ticker/raw basis, 19 queried/returned bars and no error or continuation. The adapter rejected every status except `OK`. Massive [documents `DELAYED` as a successful aggregates response](https://massive.com/knowledge-base/article/how-quickly-can-i-access-massives-market-date). Accepting it does not relax the completed-date requirement or any envelope/OHLCV validation. Market opening hours are unrelated to this historical import failure.
+
+**Commands actually run** (repository root; existing pinned SDK selected with `export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$DOTNET_ROOT:$PATH"`):
+
+| Command | Result |
+| --- | --- |
+| `dotnet test backend/tests/TradingAssistant.UnitTests --no-restore --filter 'FullyQualifiedName~OutboundRequestUsesFixedHostMappedTickerRawDailyRangeAndBearerOnly\|FullyQualifiedName~SuccessfulEmptyEnvelopeDoesNotManufactureSessions'` before the fix | Expected regression: 3 delayed-response failures, 3 passes, zero skips. |
+| `dotnet test backend/tests/TradingAssistant.UnitTests --no-restore --filter 'FullyQualifiedName~DailyPriceTests'` after the fix | Exit 0: 67 passes, zero failures/skips. Includes delayed bars/empty results and rejection of invalid delayed envelopes, counts, precision, dates and duplicates. |
+| `dotnet test backend/tests/TradingAssistant.IntegrationTests --no-restore --filter 'FullyQualifiedName~DailyPrice'` with disposable `TRADING_TEST_CONNECTION` | Exit 0: 40 passes, zero failures/skips. Both `OK` and `DELAYED` import/repeat paths persist exact values and survive keyless restart. Existing failure preservation, cancellation, concurrency and rollback tests pass. Both test commands built their production dependencies successfully. |
+| `dotnet format --verify-no-changes --no-restore --include backend/src/TradingAssistant.Infrastructure/MassiveDailyPriceProvider.cs backend/tests/TradingAssistant.UnitTests/DailyPriceTests.cs backend/tests/TradingAssistant.IntegrationTests/DailyPriceApiTests.cs`; `git diff --check` | Exit 0. Editor diagnostics also reported no errors in the three changed C# files. |
+| `docker run -d --rm --name trading-import-fix-28de7b43 -p 127.0.0.1::5432 -e POSTGRES_DB=trading_import_test -e POSTGRES_USER=trading_test -e POSTGRES_PASSWORD=dummy_test_only postgres:17.12`; `docker port trading-import-fix-28de7b43 5432/tcp`; `docker exec trading-import-fix-28de7b43 pg_isready -h 127.0.0.1 -U trading_test -d trading_import_test` | Exit 0; owned disposable PostgreSQL ready on loopback port 32768. Only dummy test credentials used. |
+| `dotnet ef database update --no-build --project backend/src/TradingAssistant.Infrastructure --startup-project backend/src/TradingAssistant.Api`; `docker exec -i trading-import-fix-28de7b43 psql -U trading_test -d trading_import_test -v ON_ERROR_STOP=1 < infrastructure/seed/real-instruments.sql` | Exit 0 against the disposable database only. Existing migrations and listing fixture unchanged. |
+| `python3 -` diagnostic harnesses | Exit 0. First inspected only allowlisted live response metadata. Then launched the compiled production API on an ephemeral loopback port, verified readiness, imported/repeated via HTTP, read saved rows and checked SQL duplicate groups. The configured key stayed server-side; no licensed prices or raw provider bodies were printed or retained as fixtures. |
+| `docker stop trading-import-fix-28de7b43` | Exit 0. Verification API stopped; disposable container/data removed. Development database untouched. |
+
+**Live result through the fixed production API:** AAPL, requested 2026-10-31 through 2026-11-29. First import: **19 inserted / 0 updated / 0 unchanged**, UTC refresh `2026-11-30T16:53:00.551263Z`. Repeat: **0 / 0 / 19**, UTC refresh `2026-11-30T16:53:00.910851Z`. Saved GET returned 19 bars dated 2026-11-02 through 2026-11-27. SQL duplicate groups: **0**.
+
+| Applicable criterion | Regression result |
+| --- | --- |
+| M04-MD-001, M04-MD-002, M04-MD-003 | Pass: valid delayed responses accepted; exact-value/date rules, incomplete-response rejection and failure controls retained. |
+| M04-DB-002, M04-DB-003, M04-DB-004 | Pass: focused PostgreSQL tests and live insert/repeat/duplicate/refresh evidence above. |
+| M04-API-001, M04-API-002, M04-API-003 | Pass: daily-price HTTP tests, live POST/GET and existing origin/media-type guards. |
+| M04-LIVE-001 | Pass for the specified recent-range import/repeat/persistence check on AAPL. Separate AAPL/MSFT reference-identity review and private price comparison from the original handoff are not claimed here. |
+| M04-TST-001, M04-TST-002 | Focused backend checks pass; full repository/frontend/Chromium gates were not rerun for this backend-only fix. Prior evidence below is historical, not a rerun. |
+| M04-OPS-001 | Blocked for this fix: hosted verification and owner review not performed. README recovery guidance updated; no commit, push or deployment. |
+
+## Original milestone verification (28 November 2026)
+
 **Local result, 28 November 2026: 18 Pass, 1 Blocked, 1 Pending.** Implementation and deterministic verification are complete. M04-LIVE-001 is Blocked on an authorized Massive key; M04-OPS-001 is Pending hosted verification and owner review. The milestone is not closed. No commit, push, PR, merge or deployment was performed.
 
 ### Independent rerun — 28 November 2026, 16:03 UTC

@@ -17,8 +17,10 @@ public class DailyPriceTests
     private static string Envelope(string bars = Bar, int count = 1) =>
         $$"""{"status":"OK","ticker":"AAPL","adjusted":false,"queryCount":{{count}},"resultsCount":{{count}},"results":[{{bars}}]}""";
 
-    [Fact]
-    public async Task OutboundRequestUsesFixedHostMappedTickerRawDailyRangeAndBearerOnly()
+    [Theory]
+    [InlineData("OK")]
+    [InlineData("DELAYED")]
+    public async Task OutboundRequestUsesFixedHostMappedTickerRawDailyRangeAndBearerOnly(string status)
     {
         var clock = new Clock();
         foreach (var symbol in new[] { "AAPL", "MSFT" })
@@ -29,7 +31,8 @@ public class DailyPriceTests
                 Assert.Equal($"https://api.massive.com/v2/aggs/ticker/{symbol}/range/1/day/2026-03-06/2026-03-10?adjusted=false&sort=asc&limit=50000", request.RequestUri!.AbsoluteUri);
                 Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
                 Assert.Equal("synthetic-key", request.Headers.Authorization.Parameter);
-                return Task.FromResult(Json(Envelope().Replace("AAPL", symbol, StringComparison.Ordinal)));
+                return Task.FromResult(Json(Envelope().Replace("AAPL", symbol, StringComparison.Ordinal)
+                    .Replace("\"OK\"", $"\"{status}\"", StringComparison.Ordinal)));
             });
             using var client = new HttpClient(handler);
             var provider = new MassiveDailyPriceProvider(client, new(clock), clock, "synthetic-key");
@@ -63,7 +66,7 @@ public class DailyPriceTests
         yield return ["null"];
         foreach (var (oldValue, newValue) in new[]
         {
-            ("\"OK\"", "\"ERROR\""), ("\"AAPL\"", "\"MSFT\""), ("\"adjusted\":false", "\"adjusted\":true"),
+            ("\"OK\"", "\"ERROR\""), ("\"OK\"", "\"UNKNOWN\""), ("\"AAPL\"", "\"MSFT\""), ("\"adjusted\":false", "\"adjusted\":true"),
             ("\"resultsCount\":1", "\"resultsCount\":2"), ("\"queryCount\":1", "\"queryCount\":50000"),
             ("\"o\":10.1234567891", "\"o\":0"), ("\"v\":123.0000000001", "\"v\":-1"),
             ("\"h\":12", "\"h\":10"), ("\"l\":9", "\"l\":11"),
@@ -71,11 +74,20 @@ public class DailyPriceTests
             ("\"v\":123.0000000001", "\"v\":1000000000000000000"),
             ("\"v\":123.0000000001", "\"v\":1e-11"),
             ("1772773200000", "1772686800000")
-        }) yield return [Envelope().Replace(oldValue, newValue, StringComparison.Ordinal)];
+        })
+        {
+            var payload = Envelope().Replace(oldValue, newValue, StringComparison.Ordinal);
+            yield return [payload];
+            if (oldValue != "\"OK\"")
+                yield return [payload.Replace("\"OK\"", "\"DELAYED\"", StringComparison.Ordinal)];
+        }
         yield return [Envelope() + "trailing"];
         yield return [Envelope().Replace("\"status\":", "\"next_url\":\"https://untrusted.invalid/secret\",\"status\":", StringComparison.Ordinal)];
         yield return [Envelope().Replace("\"status\":", "\"error\":\"private provider text\",\"status\":", StringComparison.Ordinal)];
         yield return [Envelope(Bar + "," + Bar, 2)];
+        yield return [Envelope().Replace("\"status\":\"OK\"", "\"status\":\"DELAYED\",\"error\":\"private provider text\"", StringComparison.Ordinal)];
+        yield return [Envelope().Replace("\"status\":\"OK\"", "\"status\":\"DELAYED\",\"next_url\":\"https://untrusted.invalid/secret\"", StringComparison.Ordinal)];
+        yield return [Envelope(Bar + "," + Bar, 2).Replace("\"OK\"", "\"DELAYED\"", StringComparison.Ordinal)];
     }
 
     [Theory]
@@ -94,11 +106,13 @@ public class DailyPriceTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SuccessfulEmptyEnvelopeDoesNotManufactureSessions(bool includeResults)
+    [InlineData(true, "OK")]
+    [InlineData(false, "OK")]
+    [InlineData(true, "DELAYED")]
+    [InlineData(false, "DELAYED")]
+    public async Task SuccessfulEmptyEnvelopeDoesNotManufactureSessions(bool includeResults, string status)
     {
-        var payload = Envelope("", 0);
+        var payload = Envelope("", 0).Replace("\"OK\"", $"\"{status}\"", StringComparison.Ordinal);
         if (!includeResults) payload = payload.Replace(",\"results\":[]", "", StringComparison.Ordinal);
         using var handler = new Handler((_, _) => Task.FromResult(Json(payload)));
         using var client = new HttpClient(handler);

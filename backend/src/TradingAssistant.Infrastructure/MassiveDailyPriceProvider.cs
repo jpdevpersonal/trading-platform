@@ -81,7 +81,7 @@ public sealed class MassiveDailyPriceProvider(HttpClient client, MassiveRequestB
             var status = root.GetProperty("status").GetString();
             if (status == "NOT_AUTHORIZED")
                 throw new PriceFailure(PriceFailureKind.Unavailable, "Massive entitlement denied. Check the backend key and Stocks Basic access.");
-            if (status != "OK"
+            if (status is not ("OK" or "DELAYED")
                 || root.GetProperty("ticker").GetString() != ticker
                 || root.GetProperty("adjusted").GetBoolean()
                 || root.TryGetProperty("error", out _)
